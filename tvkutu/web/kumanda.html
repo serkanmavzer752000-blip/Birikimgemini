@@ -65,11 +65,11 @@ input::placeholder{color:#6a659c}
 <dialog id="d-text"><h2>Yaz ve ara</h2><form id="f-text"><input id="q" enterkeyhint="search" autocomplete="off" aria-label="Metin" placeholder="Film, video veya site adresi"><button class="main">YouTube'da ara</button><div class="two"><button type="button" id="go-web">Web'de aç</button><button type="button" id="go-type">TV'deki kutuya yaz</button></div></form><h3>TV'deki kutu için</h3><div class="two"><button data-k="backspace" data-r>Sil</button><button data-k="enter">Enter</button></div><h3></h3><button data-close>Kapat</button></dialog>
 <dialog id="d-more"><h2>Siteler ve ayarlar</h2><form id="f-add"><input id="a-url" inputmode="url" autocapitalize="off" autocorrect="off" autocomplete="off" aria-label="Site adresi" placeholder="Site adresi, örneğin site.com"><input id="a-name" maxlength="24" autocomplete="off" aria-label="Adı" placeholder="Ekranda görünecek ad"><button class="main">Siteyi ekle</button></form>
 <h3>Ana ekrandaki siteler</h3><div id="list"></div><h3>Reklam engelleyici</h3><button id="adblock">uBlock Origin Lite sayfasını TV'de aç</button>
-<h3>Laptop</h3><div class="three"><button data-p="sleep">Uyut</button><button data-p="restart">Yeniden başlat</button><button data-p="off">Kapat</button></div><h3></h3><button data-close>Bitti</button></dialog>
+<h3>Her gün kendiliğinden uyansın</h3><form id="f-wake"><input id="wake" type="time" required aria-label="Uyanma saati"><div class="two"><button class="main">Saati kaydet</button><button type="button" id="wake-off">Kapat</button></div><p id="wake-info"></p></form><h3>Laptop</h3><div class="three"><button data-p="sleep">Uyut</button><button data-p="restart">Yeniden başlat</button><button data-p="off">Kapat</button></div><h3></h3><button data-close>Bitti</button></dialog>
 <p id="msg" role="alert" hidden></p>
 <script>{
 const $=i=>document.getElementById(i),KEY=new URLSearchParams(location.search).get("k")||"";
-let queue=[],busy=false,mx=0,my=0,sy=0,sig="",timer;
+let queue=[],busy=false,mx=0,my=0,sy=0,sig="",wake,timer;
 function say(t){(document.querySelector("dialog[open]")||document.body).append($("msg"));$("msg").textContent=t;$("msg").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("msg").hidden=true,3500)}
 async function call(url,body){
  const r=await fetch(url,{method:body?"POST":"GET",headers:{"X-Kutu":KEY},body:body&&JSON.stringify(body),signal:AbortSignal.timeout?.(5000)}),s=await r.json();
@@ -87,6 +87,8 @@ async function pump(){
 const send=m=>{queue.push(m);pump()};
 function render(s){
  $("status").textContent={home:"Ana ekran",yt:"YouTube açık",site:"Site açık"}[s.now];
+ $("wake-info").textContent=s.wake?`Her gün ${s.wake} saatinde uyanır ve seni 4 saat bekler. İşin bitip ana ekranda kalırsa 30 dakikada, film açık kalırsa 4 saatte uyur.`:"Kapalı. Laptop kendiliğinden uyanmaz ve uyumaz.";
+ if(wake!==s.wake){wake=s.wake;$("wake").value=s.wake}
  const g=JSON.stringify(s.tiles);if(g===sig)return;sig=g;
  $("tiles").replaceChildren(...s.tiles.map(t=>{const b=document.createElement("button");b.textContent=t.name;b.style.background=t.color;b.onclick=()=>{send({c:"open",id:t.id});mode(!t.tv)};return b}));
  $("list").replaceChildren(...s.tiles.map(t=>{const d=document.createElement("div"),n=document.createElement("span"),b=document.createElement("button");d.className="item";n.textContent=t.name;b.textContent="Kaldır";b.setAttribute("aria-label",t.name+" kaldır");b.onclick=()=>confirm(t.name+" ana ekrandan kaldırılsın mı?")&&send({c:"del",id:t.id});d.append(n,b);return d}))}
@@ -100,7 +102,7 @@ for(const b of document.querySelectorAll("[data-k]")){
  b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.onclick=e=>e.detail===0&&send(m)}
 for(const b of document.querySelectorAll("[data-c]"))b.onclick=()=>{send({c:b.dataset.c});if(b.dataset.c==="home")mode(false)};
 for(const b of document.querySelectorAll("[data-close]"))b.onclick=()=>b.closest("dialog").close();
-for(const b of document.querySelectorAll("[data-p]"))b.onclick=()=>confirm(b.textContent+": emin misin? Uyuyan ya da kapalı laptopu telefondan açamazsın.")&&send({c:"power",a:b.dataset.p});
+for(const b of document.querySelectorAll("[data-p]"))b.onclick=()=>confirm(b.textContent+": emin misin? "+(b.dataset.p==="sleep"&&wake?`Laptop ${wake} saatinde uyanır.`:"Uyuyan ya da kapalı laptopu bu kumandadan açamazsın."))&&send({c:"power",a:b.dataset.p});
 let last=null,moved=0,start=0,fingers=0;
 const mid=e=>{const t=[...e.touches];return{x:t.reduce((a,p)=>a+p.clientX,0)/t.length,y:t.reduce((a,p)=>a+p.clientY,0)/t.length}};
 const pad=$("pad"),on=(n,f)=>pad.addEventListener(n,e=>{e.preventDefault();f(e)},{passive:false});
@@ -113,6 +115,7 @@ $("b-text").onclick=()=>{$("d-text").showModal();$("q").focus()};$("b-more").onc
 const ask=c=>{const q=$("q").value.trim();if(!q)return say("Önce bir şey yaz");send(c==="text"?{c,t:q}:{c,q});$("q").value="";if(c!=="text"){$("d-text").close();mode(true)}};
 $("f-text").onsubmit=e=>{e.preventDefault();ask("yt")};$("go-web").onclick=()=>ask("web");$("go-type").onclick=()=>ask("text");
 $("f-add").onsubmit=async e=>{e.preventDefault();try{await call("/api/cmd",[{c:"add",url:$("a-url").value,name:$("a-name").value}]);e.target.reset();say("Ana ekrana eklendi")}catch(x){say(x.name==="Error"?x.message:"Laptopa ulaşılamıyor")}};
+$("f-wake").onsubmit=e=>{e.preventDefault();send({c:"wake",t:$("wake").value})};$("wake-off").onclick=()=>send({c:"wake",t:""});
 $("adblock").onclick=()=>{send({c:"web",q:"https://chromewebstore.google.com/detail/ddkjiahejlhfcafbddmgiahcphecmpfh"});$("d-more").close();mode(true)};
 const poll=()=>document.hidden||call("/api/state").catch(e=>{if(e.name!=="Error")$("status").textContent="Laptopa ulaşılamıyor"});
 setInterval(poll,5000);document.addEventListener("visibilitychange",poll);poll();

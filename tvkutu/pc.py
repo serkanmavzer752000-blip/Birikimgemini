@@ -41,6 +41,17 @@ if WIN:
     user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
     user32.IsWindowVisible.argtypes = [w.HWND]
     user32.SetForegroundWindow.argtypes = [w.HWND]
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_ = [("size", w.UINT), ("tick", w.DWORD)]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetTickCount.restype = w.DWORD
+    kernel32.CreateWaitableTimerW.argtypes = [ctypes.c_void_p, w.BOOL, w.LPCWSTR]
+    kernel32.CreateWaitableTimerW.restype = w.HANDLE
+    kernel32.SetWaitableTimer.argtypes = [w.HANDLE, ctypes.POINTER(ctypes.c_longlong), w.LONG,
+                                          ctypes.c_void_p, ctypes.c_void_p, w.BOOL]
+    kernel32.CancelWaitableTimer.argtypes = [w.HANDLE]
+    user32.GetLastInputInfo.argtypes = [ctypes.POINTER(LASTINPUTINFO)]
     user32.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
 
 
@@ -115,6 +126,37 @@ def front(pid, wait=0.0):
 def keep_awake():
     if WIN:
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000003)
+
+
+def input_idle():
+    """Son fare ya da klavye girdisinden beri geçen saniye."""
+    if not WIN:
+        return 0.0
+    info = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO), 0)
+    user32.GetLastInputInfo(ctypes.byref(info))
+    return ((kernel32.GetTickCount() - info.tick) & 0xFFFFFFFF) / 1000
+
+
+class WakeTimer:
+    """Laptopu uykudan uyandıran Windows zamanlayıcısı."""
+
+    def __init__(self):
+        self.handle = kernel32.CreateWaitableTimerW(None, True, None) if WIN else None
+
+    def set(self, when):
+        """when: uyanma anı (time.time() türünden) ya da kapatmak için None."""
+        if not WIN:
+            return
+        if when is None:
+            kernel32.CancelWaitableTimer(self.handle)
+            return
+        # Uyandırma zamanlayıcıları güç planında kapalı olabilir
+        for args in (["/setacvalueindex", "SCHEME_CURRENT", "SUB_SLEEP", "RTCWAKE", "1"],
+                     ["/setactive", "SCHEME_CURRENT"]):
+            subprocess.run(["powercfg", *args], creationflags=subprocess.CREATE_NO_WINDOW)
+        due = ctypes.c_longlong(int((when + 11644473600) * 10_000_000))
+        if not kernel32.SetWaitableTimer(self.handle, ctypes.byref(due), 0, None, None, True):
+            raise ctypes.WinError(ctypes.get_last_error())
 
 
 def power(action):

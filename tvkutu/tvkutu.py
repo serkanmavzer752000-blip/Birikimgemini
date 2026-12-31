@@ -2,12 +2,14 @@
 import hmac
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
 import sys
 import threading
 import time
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote_plus, urlsplit
 
@@ -57,7 +59,31 @@ class Box:
 
     def state(self):
         return {"tiles": self.conf["tiles"], "phone": time.time() - self.seen < 15,
-                "now": self.browser.current}
+                "now": self.browser.current, "wake": self.conf.get("wake", "")}
+
+    def watch(self):
+        """Uyanma saatini kurar, laptop unutulursa uyutur."""
+        timer, armed, awake = pc.WakeTimer(), None, time.time()
+        while True:
+            wake = self.conf.get("wake", "")
+            due = next_wake(wake) if wake else None
+            if due != armed:
+                try:
+                    timer.set(due)
+                    armed = due
+                except OSError:
+                    pass  # sonraki turda yeniden denenir
+            before = time.time()
+            time.sleep(10)
+            now = time.time()
+            if now - before > 60:  # uykudan yeni kalkıldı, ekranı da aç
+                awake = now
+                pc.move(1, 0)
+                pc.move(-1, 0)
+            idle = min(now - max(self.seen, awake), pc.input_idle())
+            if wake and armed and idle > idle_limit(self.browser.current, self.seen > awake):
+                awake = now
+                pc.power("sleep")
 
     def run(self, m):
         c = m.get("c")
@@ -104,8 +130,32 @@ class Box:
             with self.lock:
                 self.conf["tiles"] = [t for t in self.conf["tiles"] if t["id"] != m.get("id")]
                 self.save()
+        elif c == "wake":
+            t = str(m["t"])
+            if t and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t):
+                raise ValueError("Saat geçerli değil")
+            with self.lock:
+                self.conf["wake"] = t
+                self.save()
         elif c == "power" and m.get("a") in ("sleep", "off", "restart"):
             threading.Timer(0.5, pc.power, [m["a"]]).start()
+
+
+def next_wake(hhmm, now=None):
+    now = now or datetime.now()
+    h, m = map(int, hhmm.split(":"))
+    due = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    if due <= now:
+        due += timedelta(days=1)
+    return due.timestamp()
+
+
+def idle_limit(current, used):
+    """Kullanılıp ana ekranda bırakıldıysa 30 dakika.
+
+    Film açıkken kumandaya dokunulmaz, yeni uyanınca da sahibi beklenir: 4 saat.
+    """
+    return 30 * 60 if current == "home" and used else 4 * 3600
 
 
 def clamp(v, lim):
@@ -234,6 +284,7 @@ def main():
     except OSError:
         return  # zaten çalışıyor
     pc.keep_awake()
+    threading.Thread(target=box.watch, daemon=True).start()
     if "--ekransiz" not in sys.argv:
         box.browser.home(HOME_URL)
     server.serve_forever()
