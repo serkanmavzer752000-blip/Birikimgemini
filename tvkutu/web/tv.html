@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>TV Kutu</title>
+<meta name="viewport" content="width=device-width">
+<style>
+@font-face{font-family:Rubik;src:url(/rubik.woff2);font-weight:300 900}
+@font-face{font-family:Rubik;src:url(/rubik-ext.woff2);font-weight:300 900;unicode-range:U+100-2AF,U+1E00-1EFF}
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;overflow:hidden}
+body{background:#120c6e;color:#fff;font:400 2.6vh/1.35 Rubik,"Segoe UI",sans-serif;cursor:default}
+#scene{position:fixed;inset:0;width:100%;height:100%}
+#time{position:fixed;left:5vw;top:15vh;font-size:19vh;font-weight:700;line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#date{position:fixed;left:5.4vw;top:35vh;font-size:3.6vh;font-weight:500}
+#link{position:fixed;left:5.4vw;top:41vh;font-size:2.7vh;color:#c9c6ff;max-width:28vw}
+#screen{position:fixed;left:43vw;top:9vh;width:50vw;height:48vh;display:grid;place-items:center;overflow:hidden;color:#fff;background:#fff4d6;padding:3vh 3vw}
+#name{font-weight:800;line-height:1;text-align:center;letter-spacing:-.02em;overflow-wrap:anywhere}
+#pair{display:flex;align-items:center;gap:3vw;color:#1b1464;width:100%}
+#pair svg{flex:none;width:40vh;height:40vh;background:#fff}
+#pair b{display:block;font-size:4.4vh;line-height:1.1;margin-bottom:1.6vh}
+#row{position:fixed;left:0;right:0;bottom:6vh;display:flex;gap:1.5vw;padding:2.5vh 5vw;overflow:hidden;scroll-padding:0 5vw}
+#row button{flex:none;width:16.8vw;height:17vh;border:0;border-radius:1.6vh;color:#fff;font:700 3.4vh/1.1 Rubik,"Segoe UI",sans-serif;text-align:left;display:flex;align-items:flex-end;padding:2vh 1.3vw;overflow-wrap:anywhere;transition:transform .15s}
+#row button:focus{outline:.7vh solid #ffe08a;outline-offset:.6vh;transform:translateY(-1.4vh)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#row button{transition:none}}
+</style></head><body>
+<svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120c6e"/><stop offset=".72" stop-color="#4a35f5"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9b0" stop-opacity=".5"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></radialGradient></defs>
+<path fill="url(#sky)" d="M0 0h1600v900H0z"/><g id="stars" fill="#fff"></g>
+<path fill="#3a28d0" d="M0 545C160 455 270 500 400 470s230-75 400-10 300-60 460-30 230 50 340 20v450H0z"/>
+<path fill="#2a1ca6" d="M0 610C130 560 260 600 420 570s320 30 520 0 420-40 660 10v320H0z"/>
+<g fill="#1b1178"><path d="M40 640c0-130 22-215 36-240 14 25 36 110 36 240zM118 650c0-95 16-160 28-180 12 20 28 85 28 180z"/><path d="M0 640h1600v260H0z"/></g>
+<ellipse cx="1088" cy="330" rx="620" ry="400" fill="url(#glow)"/>
+<path fill="#0f0a4a" d="M664 60h848v474H664zM720 534h22v130h-22zM1434 534h22v130h-22z"/>
+<path d="M0 40Q340 110 664 62" fill="none" stroke="#0f0a4a" stroke-width="3"/><g id="bulbs"></g>
+<g id="seats" fill="#0d083f"></g><path fill="#0d083f" d="M0 742h1600v158H0z"/>
+</svg>
+<div id="time"></div><div id="date"></div><div id="link"></div>
+<div id="screen"><div id="name"></div>
+<div id="pair" hidden><svg id="qr" shape-rendering="crispEdges" role="img" aria-label="Telefon bağlama kodu"></svg><div><b>iPhone kameranı koda tut</b>Telefon ve laptop aynı Wi‑Fi'de olsun.</div></div></div>
+<div id="row"></div>
+<script>{
+const KEY="__KEY__",$=i=>document.getElementById(i),PAIR={id:"qr",name:"Telefon bağla",color:"#4a35f5"};
+let tiles=[],sig="",paired=false,first=true,address="";
+const api=(url,body)=>fetch(url,{method:body?"POST":"GET",headers:{"X-Kutu":KEY},body:body&&JSON.stringify(body)}).then(r=>r.json());
+let h="";for(let i=0;i<70;i++)h+=`<circle cx="${i*397%1600}" cy="${i*i*53%440}" r="${i%6?1.3:2.4}" opacity="${.35+i%5*.13}"/>`;$("stars").innerHTML=h;
+h="";for(let i=1;i<9;i++){const t=i/9,x=2*t*(1-t)*340+t*t*664,y=(1-t)**2*40+2*t*(1-t)*110+t*t*62;h+=`<circle cx="${x}" cy="${y+12}" r="24" fill="url(#glow)"/><circle cx="${x}" cy="${y+12}" r="8" fill="#ffe08a"/>`}$("bulbs").innerHTML=h;
+h="";for(let i=0;i<21;i++){const x=i*78-14;h+=`<rect x="${x}" y="684" width="60" height="80" rx="10"/>`;if([3,4,9,13,14,15].includes(i))h+=`<circle cx="${x+30}" cy="652" r="21"/><path d="M${x-2} 716q0-42 32-42t32 42z"/>`}$("seats").innerHTML=h;
+function clock(){const d=new Date();$("time").textContent=d.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});$("date").textContent=d.toLocaleDateString("tr-TR",{day:"numeric",month:"long",weekday:"long"})}
+function show(t){const q=t.id==="qr";$("pair").hidden=!q;$("name").hidden=q;$("name").textContent=t.name;$("name").style.fontSize=Math.min(17,82/Math.max(4,t.name.length)+3)+"vh";$("screen").style.background=q?"#fff4d6":t.color}
+function draw(s){
+ const id=document.activeElement?.dataset?.id;tiles=[...s.tiles,PAIR];
+ $("row").replaceChildren(...tiles.map(t=>{const b=document.createElement("button");b.dataset.id=t.id;b.textContent=t.name;b.style.background=t.color;b.onfocus=()=>{show(t);b.scrollIntoView({inline:"nearest",block:"nearest"})};b.onclick=()=>t.id!=="qr"&&api("/api/cmd",[{c:"open",id:t.id}]);b.onmouseenter=()=>b.focus();return b}));
+ const want=first&&!s.phone?"qr":id;first=false;
+ ([...$("row").children].find(b=>b.dataset.id===want)||$("row").firstChild).focus();
+}
+async function tick(){
+ try{const s=await api("/api/state");
+  if(address!==s.qr.join()){address=s.qr.join();const n=s.qr.length;$("qr").setAttribute("viewBox",`-4 -4 ${n+8} ${n+8}`);$("qr").innerHTML=`<path fill="#120c4a" d="${s.qr.map((r,y)=>[...r].map((c,x)=>c==="1"?`M${x} ${y}h1v1h-1z`:"").join("")).join("")}"/>`}
+  const g=JSON.stringify(s.tiles);if(g!==sig){sig=g;draw(s)}
+  if(s.phone&&!paired&&document.activeElement?.dataset?.id==="qr")$("row").firstChild.focus();
+  paired=s.phone;$("link").textContent=s.phone?"Kumanda bağlı":"Kumanda bekleniyor";
+ }catch{$("link").textContent="TV Kutu yanıt vermiyor, yeniden deneniyor"}
+ setTimeout(tick,2000)}
+addEventListener("keydown",e=>{const b=[...$("row").children],i=b.indexOf(document.activeElement),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d&&b.length){e.preventDefault();b[Math.max(0,Math.min(b.length-1,i+d))].focus()}});
+clock();setInterval(clock,1000);tick();
+}</script></body></html>
