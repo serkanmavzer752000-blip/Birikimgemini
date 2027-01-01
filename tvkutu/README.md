@@ -3,21 +3,32 @@
 HDMI ile TV'ye bağlı Windows 10 laptopu TV kutusuna çevirir. TV'de ana ekran açılır, iPhone kumanda olur.
 
 ## Kurulum
-1. Bu klasörü laptopta kalıcı bir yere koy, örneğin `Belgeler\tvkutu`.
-2. `KUR.bat` dosyasını aç. Python yoksa kurar ve programı Windows başlangıcına ekler.
-3. Güvenlik duvarı sorarsa **Özel ağlar** için izin ver.
-4. iPhone kamerasını TV'deki koda tut, açılan sayfada Paylaş > **Ana Ekrana Ekle** de.
+1. Zip'i laptopta kalıcı bir klasöre çıkar, örneğin `Belgeler\tvkutu`. Zip'in içinden çalıştırma.
+2. Laptop TV'ye bağlı ve Wi-Fi açıkken `KUR.bat` dosyasını aç. İzin sorusuna **Evet** de.
+3. iPhone kamerasını TV'deki koda tut, açılan sayfada Paylaş > **Ana Ekrana Ekle** de.
+4. Ses laptoptan geliyorsa Windows'ta ses simgesinden TV'yi seç.
 5. Kumandada menü > **uBlock Origin Lite** ile reklam engelleyiciyi kur.
+6. `Win+R` > `netplwiz` ile Windows'un şifresiz açılmasını ayarla. Yoksa güncellemeden sonra laptop şifre ekranında kalır.
 
-## Kendiliğinden uyanma
-Kumandada menü > **Her gün kendiliğinden uyansın** bölümünden saat seç. Laptop prize takılı ve **uykuda** olmalı, tamamen kapalıyken uyanmaz. Uyanınca 4 saat bekler. Kullanılıp ana ekranda bırakılırsa 30 dakikada, film açık kalırsa 4 saatte kendisi uyur.
+`KUR.bat` şunları yapar: Python yoksa kurar, TV Kutu'yu başlangıca ekler, yalnızca ev ağından bağlantıya izin verir ve "TV Kutu" adlı ayrı bir güç planı açar. Bu planda kapak kapanınca laptop çalışır, uyanınca şifre sormaz. Bir de ağ kartının telefondan uyandırmayı destekleyip desteklemediğine bakar.
+
+## Ne zaman açık, ne zaman uykuda?
+- **Hazır saatlerde (18:00-00:00):** Saatinde kendisi uyanır ve açık bekler. TV'yi açman yeter.
+- **Bu saatlerin dışında:** TV kapanınca 3 dakika, video durunca 30 dakika sonra uyur. Oynayan film bitmeden uyumaz.
+- **İstediğin an:** Menü > **Uyut**.
+
+Saatler kumandadaki menüden değişir. Laptop prizde ve uykuda olmalı, **Kapat** dersen saatinde açılmaz. Bazı TV'ler kapalıyken de bağlı görünür, o zaman yalnızca 30 dakika kuralı çalışır.
 
 ## Sorun çıkarsa
-- **Uyanınca şifre soruyor:** Ayarlar > Hesaplar > Oturum açma seçenekleri > Oturum açmayı gerektir: Hiçbir zaman.
-- **Telefon bağlanmıyor:** İkisi aynı Wi-Fi'de olmalı. Windows'ta ağ profili "Özel" olmalı.
-- **Kumanda bir gün çalışmadı:** Laptopun adresi değişmiş olabilir. "Telefon bağla" kutusundaki kodu yeniden okut ya da modemde laptopa sabit IP ver.
+- **Telefon bağlanmıyor:** İkisi aynı Wi-Fi'de olmalı, misafir ağı olmaz. Kumanda bir gün durduysa TV'de "Telefon bağla" kutusundaki kodu yeniden okut, laptopun adresi değişmiş olabilir.
+- **Laptopun kendi ekranı karanlık:** Görüntü yalnızca TV'ye gidiyor. `Win+P` > **Yalnızca PC ekranı** seç ya da HDMI kablosunu çıkar.
 - **YouTube TV görünümü açılmıyor:** YouTube kutusunu kaldırıp `youtube.com` adresini site olarak ekle.
-- **Kaldırmak için:** `Win+R` > `shell:startup` içindeki "TV Kutu" kısayolunu ve bu klasörü sil. Ayarlar `%LOCALAPPDATA%\TVKutu` içindedir.
+- **Başka bir hata:** `%LOCALAPPDATA%\TVKutu\kayit.txt` dosyasında ayrıntısı yazar.
+- **Güncelleme:** Yeni dosyaları aynı klasörün üstüne yaz, `KUR.bat` dosyasını yeniden aç. Siteler ve kumanda bağlantısı korunur.
+- **Kaldırma:** `KALDIR.bat` dosyasını aç. Eski güç planına döner.
 
 ## Güvenlik
-Kodu okutan herkes laptopu yönetebilir. Bağlantı ev ağında şifresizdir, bu yüzden kumandadan parola yazma. Modemde 8765 kapısını internete açma.
+Kodu okutan herkes laptopu yönetebilir. Kumanda bağlantısı ev ağında şifresizdir, bu yüzden parolaları kumandadan değil laptopun klavyesinden yaz. Modemde 8765 kapısını internete açma. Yarım kalan filmlerin adı ve adresi yalnızca laptopta saklanır, menüden silinebilir.
+
+## Geliştirme
+`python -m unittest` testleri çalıştırır. `tvkutu.py` sunucu ve uyku kuralları, `tarayici.py` tarayıcı ve video, `cdp.py` tarayıcı bağlantısı, `pc.py` Windows işleri, `kurulum.py` ile `ayar.ps1` kurulumdur.
